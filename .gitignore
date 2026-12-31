@@ -1,0 +1,5 @@
+Foto.xcodeproj
+build*
+out
+Payload
+App/Info.plist

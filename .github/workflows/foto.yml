@@ -1,0 +1,48 @@
+name: foto
+on:
+  push: { branches: [main] }
+permissions: { contents: write }
+concurrency: { group: foto, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      # Release обязателен: Debug прячет код в debug.dylib, его не переподписывают при установке.
+      - name: ipa
+        run: |
+          set -o pipefail; mkdir -p out
+          xcodebuild build -project Foto.xcodeproj -scheme Foto -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO 2>&1 | tee out/ipa.log | tail -5
+          mkdir Payload && cp -r build/Build/Products/Release-iphoneos/Foto.app Payload/
+          zip -qry out/fotorazbor.ipa Payload
+      - name: test
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          runtime=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; print([r for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="iOS"][-1]["identifier"])')
+          id=$(xcrun simctl create foto com.apple.CoreSimulator.SimDeviceType.iPhone-16e "$runtime")
+          xcrun simctl bootstatus "$id" -b >/dev/null
+          xcodebuild test -project Foto.xcodeproj -scheme Foto -destination "id=$id" -derivedDataPath build-sim \
+            -resultBundlePath out/test.xcresult 2>&1 | tee out/test.log | tail -15
+      - name: publish
+        if: always()
+        run: |
+          r=$(mktemp -d); cp out/*.ipa "$r/" 2>/dev/null || true
+          for l in out/*.log; do { grep -E "error:|warning:|Failing|FAILED|SUCCEEDED" "$l" | sort -u | head -80; echo ---; tail -60 "$l"; } > "$r/$(basename "$l")"; done
+          if [ -d out/test.xcresult ]; then
+            xcrun xcresulttool export attachments --path out/test.xcresult --output-path shots || true
+            mkdir -p "$r/shots"; python3 - "$r/shots" <<'P'
+          import json, shutil, sys
+          for t in json.load(open('shots/manifest.json')):
+              for a in t['attachments']:
+                  shutil.copy('shots/' + a['exportedFileName'], sys.argv[1] + '/' + a['suggestedHumanReadableName'].split('_')[0] + '.png')
+          P
+            sips -Z 1400 -s format jpeg "$r"/shots/*.png --out "$r/shots" >/dev/null && rm -f "$r"/shots/*.png
+          fi
+          echo "${GITHUB_SHA} ${{ job.status }}" > "$r/status.txt"
+          cd "$r"; git init -q -b foto/results; git add .
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "Итог ${GITHUB_SHA:0:7}: ${{ job.status }}"
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' '${{ github.token }}' | base64)" push -qf "https://github.com/$GITHUB_REPOSITORY.git" foto/results
