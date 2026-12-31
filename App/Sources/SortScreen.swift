@@ -63,7 +63,7 @@ struct SortScreen: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("\(sorter.done) из \(sorter.total)").font(.round(34, .bold)).monospacedDigit()
             ProgressView(value: Double(min(sorter.done, sorter.total)), total: Double(max(sorter.total, 1)))
-            TimelineView(.periodic(from: .now, by: 5)) { _ in
+            TimelineView(.periodic(from: sorter.started, by: 5)) { _ in
                 Text(remaining + "Не закрывай приложение и не блокируй экран: в фоне iPhone ставит разбор на паузу. Разобранное не потеряется.")
                     .font(.system(size: 15)).foregroundStyle(Color.quiet)
             }

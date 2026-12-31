@@ -136,7 +136,7 @@ final class Sorter: ObservableObject {
                     guard let asset = Library.asset(id) else { return (index, id, .missing) }
                     if asset.mediaSubtypes.contains(.photoScreenshot) { return (index, id, .screenshot) }
                     guard let image = await Library.image(asset, side: 400) else { return (index, id, .missing) }
-                    return (index, id, isDocument(image) ? .document : .photo(image))
+                    return (index, id, await isDocument(image) ? .document : .photo(image))
                 }
             }
             var all: [(Int, String, Look)] = []
@@ -146,9 +146,19 @@ final class Sorter: ObservableObject {
     }
 
     /// Документы, чеки и карты отсеиваем прямо на телефоне, на сервер они не уходят.
-    private nonisolated static func isDocument(_ image: UIImage) -> Bool {
+    private nonisolated static func isDocument(_ image: UIImage) async -> Bool {
+        // Vision работает долго и без пауз: держим его на своей очереди, чтобы не занимать общие потоки.
+        await withCheckedContinuation { done in eyes.async { done.resume(returning: classify(image)) } }
+    }
+
+    private nonisolated static let eyes = DispatchQueue(label: "vision", qos: .userInitiated)
+
+    private nonisolated static func classify(_ image: UIImage) -> Bool {
         guard let picture = image.cgImage else { return false }
         let request = VNClassifyImageRequest()
+        #if targetEnvironment(simulator)
+        request.usesCPUOnly = true
+        #endif
         try? VNImageRequestHandler(cgImage: picture).perform([request])
         let words = ["document", "receipt", "credit_card", "passport", "printed_page", "handwriting"]
         return (request.results ?? []).contains { $0.confidence > 0.5 && words.contains($0.identifier) }

@@ -25,6 +25,8 @@ jobs:
           runtime=$(xcrun simctl list runtimes available -j | python3 -c 'import json,sys; print([r for r in json.load(sys.stdin)["runtimes"] if r["platform"]=="iOS"][-1]["identifier"])')
           id=$(xcrun simctl create foto com.apple.CoreSimulator.SimDeviceType.iPhone-16e "$runtime")
           xcrun simctl bootstatus "$id" -b >/dev/null
+          # Если приложение зависнет, увидим, на чём стоит главный поток.
+          ( for i in $(seq 40); do sleep 15; pgrep -x Foto >/dev/null && sample Foto 1 -mayDie -file "out/sample-$i.txt" >/dev/null 2>&1; done ) &
           xcodebuild test -project Foto.xcodeproj -scheme Foto -destination "id=$id" -derivedDataPath build-sim \
             -resultBundlePath out/test.xcresult 2>&1 | tee out/test.log | tail -15
       - name: publish
@@ -38,10 +40,12 @@ jobs:
           import json, shutil, sys
           for t in json.load(open('shots/manifest.json')):
               for a in t['attachments']:
+                  if not a['suggestedHumanReadableName'][:2].isdigit(): continue
                   shutil.copy('shots/' + a['exportedFileName'], sys.argv[1] + '/' + a['suggestedHumanReadableName'].split('_')[0] + '.png')
           P
-            sips -Z 1400 -s format jpeg "$r"/shots/*.png --out "$r/shots" >/dev/null && rm -f "$r"/shots/*.png
+            sips -Z 1400 -s format jpeg "$r"/shots/*.png --out "$r/shots" >/dev/null; rm -f "$r"/shots/*.png
           fi
+          for f in out/sample-*.txt; do [ -f "$f" ] && sed -n '/Call graph/,/Total number/p' "$f" | head -130 > "$r/$(basename "$f")"; done
           echo "${GITHUB_SHA} ${{ job.status }}" > "$r/status.txt"
           cd "$r"; git init -q -b foto/results; git add .
           git -c user.name=ci -c user.email=ci@localhost commit -qm "Итог ${GITHUB_SHA:0:7}: ${{ job.status }}"
