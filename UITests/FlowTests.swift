@@ -102,7 +102,7 @@ final class FlowTests: XCTestCase {
         let yes = NSPredicate(format: "label BEGINSWITH 'Delete'")
         let owners = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app]
         var asked = false
-        for _ in 0..<12 where app.buttons["review"].exists == false && app.buttons["delete"].exists {
+        for _ in 0..<12 where app.buttons["delete"].exists {
             sleep(1)
             guard let button = owners.map({ $0.buttons.matching(yes).firstMatch }).first(where: \.exists) else { continue }
             if !asked { sleep(2); shot("11-confirm"); asked = true }
