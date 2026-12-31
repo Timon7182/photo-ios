@@ -46,7 +46,7 @@ enum Library {
     @MainActor
     static func apply(_ store: Store) async throws -> Int {
         let shelves = store.shelves().filter { !$0.album.isEmpty }
-        var moved = 0
+        var moved: Set<String> = []
         for shelf in shelves {
             let wanted = Set(shelf.photos)
             var target = store.memory.collections[shelf.id].flatMap(collection)
@@ -77,7 +77,7 @@ enum Library {
                 change?.removeAssets(PHAsset.fetchAssets(withLocalIdentifiers: Array(remove), options: nil))
             }
             store.memory.placed[shelf.id] = wanted
-            moved += add.count
+            moved.formUnion(add)
         }
         // Части, которые опустели или больше не нужны (месяц, страна, удалённый альбом).
         let live = Set(shelves.map(\.id))
@@ -86,7 +86,7 @@ enum Library {
             try await delete(albums: Array(stale.values), folders: [])
             for key in stale.keys { store.memory.collections[key] = nil; store.memory.placed[key] = nil }
         }
-        return moved
+        return moved.count
     }
 
     /// Удаляет альбомы, созданные приложением. Фото не трогает.

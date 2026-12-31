@@ -10,10 +10,10 @@ struct SortScreen: View {
     var body: some View {
         let shelves = store.shelves()
         let left = store.unsorted.count
-        let waiting = shelves.filter { !$0.album.isEmpty }.reduce(0) { sum, shelf in
-            let there = store.memory.placed[shelf.id] ?? []
-            return sum + shelf.photos.filter { !there.contains($0) }.count
-        }
+        // Одно фото может идти в два альбома, считаем его один раз.
+        let waiting = shelves.filter { !$0.album.isEmpty }.reduce(into: Set<String>()) { all, shelf in
+            all.formUnion(Set(shelf.photos).subtracting(store.memory.placed[shelf.id] ?? []))
+        }.count
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {

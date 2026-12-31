@@ -75,8 +75,10 @@ extension Store {
     private func trip(_ id: String) -> String {
         let year = facts[id]?.date.map { Self.year.string(from: $0) } ?? "Без даты"
         let code = country(id) ?? near(id) ?? ""
-        return year + " " + (Locale(identifier: "ru_RU").localizedString(forRegionCode: code) ?? "страна неизвестна")
+        return year + " " + (Self.short[code] ?? Locale(identifier: "ru_RU").localizedString(forRegionCode: code) ?? "страна неизвестна")
     }
+
+    private static let short = ["US": "США", "AE": "ОАЭ", "GB": "Великобритания", "CZ": "Чехия"]
 
     func country(_ id: String) -> String? { facts[id]?.cell.flatMap { memory.countries[$0] } }
 

@@ -5,7 +5,7 @@ final class FlowTests: XCTestCase {
     private let app = XCUIApplication()
 
     func testWholePath() throws {
-        continueAfterFailure = false
+        continueAfterFailure = true
         app.launchEnvironment["FOTO_OWN_ALBUM"] = "1"
         app.launch()
         let code = app.textFields["code"]
@@ -54,8 +54,8 @@ final class FlowTests: XCTestCase {
         trips.tap()
         sleep(2)
         shot("05b-trips")
-        // Ручной перенос: фото уходит из поездок к малышу.
-        app.buttons["tile"].firstMatch.tap()
+        // Ручной перенос: фото уходит из поездок к малышу. Первые два там уже есть, берём третье.
+        app.buttons.matching(identifier: "tile").element(boundBy: 2).tap()
         app.buttons["Перенести 1"].tap()
         app.buttons["Малыш"].tap()
         sleep(1)
