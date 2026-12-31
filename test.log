@@ -1,0 +1,66 @@
+** TEST SUCCEEDED **
+2026-12-31 08:17:09.264 appintentsmetadataprocessor[14795:44710] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+2026-12-31 08:17:10.009 appintentsmetadataprocessor[14807:44785] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+AUDIT альбомов 7, папок 3, системных у фото 0: Малыш=2; Малыш 2018-03 март=1; Малыш 2012-08 август=2; 2018 США=1; 2012 Исландия=2; 2011 США=1; Природа=5
+AUDIT>> Готово, 6 фото в альбомах. Они в «Фото», папка «Фоторазбор».
+---
+    t =   203.13s     Wait for com.apple.mobileslideshow to idle
+    t =   203.13s     Find the "Collections" Button
+    t =   203.17s     Check for interrupting elements affecting "CollectionsTab" Button
+    t =   203.18s         Wait for com.apple.springboard to idle
+    t =   203.24s     Found 1 interrupting element:
+    t =   203.24s         Find the "“Photos” Would Like to Send You Notifications" Alert
+    t =   203.27s "“Photos” Would Like to Send You Notifications" Alert from Application 'com.apple.springboard'
+    t =   203.27s     Invoking UI interruption monitors for "“Photos” Would Like to Send You Notifications" Alert from Application 'com.apple.springboard'
+    t =   203.27s         Find the "“Photos” Would Like to Send You Notifications" Alert
+    t =   203.31s         Checking existence of `Button (Elements matching predicate 'userTestingAttributes CONTAINS "cancel-button"')`
+    t =   203.34s         Get all elements bound by accessibility element for: Elements matching predicate 'userTestingAttributes CONTAINS "default-button"'
+    t =   203.40s         Checking existence of `"Allow" Button`
+    t =   203.43s Default interruption handler attempting to dismiss alert by tapping "Allow" Button.
+    t =   203.43s         Tap "Allow" Button
+    t =   203.43s             Wait for com.apple.springboard to idle
+    t =   203.43s             Find the "Allow" Button
+    t =   203.48s             Check for interrupting elements affecting "Allow" Button
+    t =   203.54s             Synthesize event
+    t =   203.93s             Wait for com.apple.springboard to idle
+    t =   204.18s         Waiting 1.0s for Alert to not exist
+    t =   205.19s             Checking `Expect predicate `existsNoRetry == 0` for object Alert`
+    t =   205.19s                 Checking existence of `Alert`
+    t =   205.23s             Checking existence of `Alert`
+    t =   205.26s         Verifying handling...
+    t =   205.59s Confirmed successful handling of interrupting element
+    t =   205.60s     Synthesize event
+    t =   205.96s     Wait for com.apple.mobileslideshow to idle
+    t =   210.82s Checking existence of `"Albums" Button`
+    t =   211.07s Tap "Albums" Button
+    t =   211.07s     Wait for com.apple.mobileslideshow to idle
+    t =   211.09s     Find the "Albums" Button
+    t =   211.20s     Check for interrupting elements affecting "albums-shelf-details-disclosure" Button
+    t =   211.30s     Synthesize event
+    t =   211.61s     Wait for com.apple.mobileslideshow to idle
+    t =   214.25s Added attachment named '15-photos'
+    t =   214.25s Swipe up Application 'com.apple.mobileslideshow'
+    t =   214.25s     Wait for com.apple.mobileslideshow to idle
+    t =   214.26s     Find the Application 'com.apple.mobileslideshow'
+    t =   214.32s     Check for interrupting elements affecting "Photos" Application
+    t =   214.38s     Synthesize event
+    t =   214.82s     Wait for com.apple.mobileslideshow to idle
+    t =   217.12s Added attachment named '16-photos'
+    t =   217.13s Tear Down
+Test Case '-[FotoUITests.FlowTests testWholePath]' passed (218.328 seconds).
+Test Suite 'FlowTests' passed at 2026-12-31 08:21:59.915.
+	 Executed 1 test, with 0 failures (0 unexpected) in 218.328 (218.331) seconds
+Test Suite 'FotoUITests.xctest' passed at 2026-12-31 08:21:59.916.
+	 Executed 1 test, with 0 failures (0 unexpected) in 218.328 (218.332) seconds
+Test Suite 'All tests' passed at 2026-12-31 08:21:59.917.
+	 Executed 1 test, with 0 failures (0 unexpected) in 218.328 (218.334) seconds
+2026-12-31 08:22:07.624 xcodebuild[10258:33800] [MT] IDETestOperationsObserverDebug: 297.249 elapsed -- Testing started completed.
+2026-12-31 08:22:07.626 xcodebuild[10258:33800] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-31 08:22:07.626 xcodebuild[10258:33800] [MT] IDETestOperationsObserverDebug: 297.249 sec, +297.249 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/runner/work/photo-ios/photo-ios/out/test.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
