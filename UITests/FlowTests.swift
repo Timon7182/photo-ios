@@ -96,12 +96,23 @@ final class FlowTests: XCTestCase {
         sleep(2)
         shot("10-trash")
         app.buttons["delete"].tap()
-        sleep(2)
-        shot("11-confirm")
-        let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let yes = NSPredicate(format: "label BEGINSWITH 'Delete' OR label BEGINSWITH 'Удалить'")
-        if system.alerts.buttons.matching(yes).firstMatch.exists { system.alerts.buttons.matching(yes).firstMatch.tap() }
-        else { app.alerts.buttons.matching(yes).firstMatch.tap() }
+        // Окно подтверждения рисует система, и появляется оно не сразу.
+        let yes = NSPredicate(format: "label BEGINSWITH 'Delete'")
+        let owners = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app]
+        var confirmed = false
+        for _ in 0..<15 where !confirmed {
+            sleep(1)
+            for owner in owners where !confirmed {
+                let button = owner.buttons.matching(yes).firstMatch
+                if button.exists {
+                    shot("11-confirm")
+                    button.tap()
+                    confirmed = true
+                }
+            }
+        }
+        if !confirmed { shot("11-no-confirm") }
+        XCTAssert(confirmed, "система не спросила подтверждение")
         sleep(3)
         XCTAssertFalse(app.buttons["review"].exists)
         shot("12-after")
