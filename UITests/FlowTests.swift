@@ -15,7 +15,7 @@ final class FlowTests: XCTestCase {
         code.typeText("7QWHCBZ7PA")
         app.buttons["Войти"].tap()
 
-        let allow = app.buttons["Дать доступ"]
+        let allow = app.buttons["Продолжить"]
         if allow.waitForExistence(timeout: 20) {
             shot("02-access")
             allow.tap()
@@ -27,7 +27,7 @@ final class FlowTests: XCTestCase {
         XCTAssert(sort.waitForExistence(timeout: 20))
         shot("03-start")
         // Выбор: все сразу, потом минус одно.
-        app.buttons["Выбрать фото"].tap()
+        app.buttons["Выбрать"].firstMatch.tap()
         app.buttons["Выбрать все"].tap()
         XCTAssert(app.buttons["Разобрать 6"].waitForExistence(timeout: 5))
         sleep(2)
@@ -92,7 +92,7 @@ final class FlowTests: XCTestCase {
         card.swipeUp()
         sleep(1)
         shot("09-choose")
-        app.buttons["Природа"].firstMatch.tap()
+        app.buttons["Еда"].firstMatch.tap()
         sleep(1)
         app.buttons["review"].tap()
         sleep(2)
@@ -116,6 +116,15 @@ final class FlowTests: XCTestCase {
         app.tabBars.buttons["Настройки"].tap()
         sleep(1)
         shot("13-settings")
+
+        XCUIDevice.shared.appearance = .dark
+        app.tabBars.buttons["Альбомы"].tap()
+        sleep(2)
+        shot("13a-dark")
+        app.tabBars.buttons["Уборка"].tap()
+        sleep(2)
+        shot("13b-dark")
+        XCUIDevice.shared.appearance = .light
 
         // Приложение «Фото»: папка с альбомами видна там на самом деле.
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")

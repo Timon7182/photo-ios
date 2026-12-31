@@ -15,46 +15,46 @@ struct SwipeScreen: View {
     @State private var reviewing = false
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack {
-                Menu {
-                    Button("Вся плёнка") { source = nil }
-                    ForEach(store.memory.albums) { album in Button(album.name) { source = album.id } }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(store.memory.albums.first { $0.id == source }?.name ?? "Вся плёнка").lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold))
-                    }
-                    .font(.round(17)).foregroundStyle(Color.ink)
-                    .padding(.horizontal, 18).frame(height: 46).background(Color.soft, in: Capsule())
-                }
-                Spacer()
+        NavigationStack {
+            VStack(spacing: 20) {
+                if queue.isEmpty { empty } else { cards }
+                controls
+            }
+            .padding(.horizontal, 16).padding(.bottom, 16)
+            .navigationTitle(store.memory.albums.first { $0.id == source }?.name ?? "Вся плёнка")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarTitleMenu {
+                Button("Вся плёнка") { source = nil }
+                ForEach(store.memory.albums) { album in Button(album.name) { source = album.id } }
+            }
+            .toolbar {
                 if !store.memory.trash.isEmpty {
-                    Button { reviewing = true } label: {
-                        Text("Удалить \(store.memory.trash.count)").font(.round(17)).foregroundStyle(.white)
-                            .padding(.horizontal, 18).frame(height: 46).background(Color.coral, in: Capsule())
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Удалить \(store.memory.trash.count)") { reviewing = true }.tint(.red).accessibilityIdentifier("review")
                     }
-                    .accessibilityIdentifier("review")
                 }
             }
-            if queue.isEmpty { empty } else { cards }
-            controls
         }
-        .padding(18)
         .onAppear(perform: refill)
         .onChange(of: source) { _ in history = []; refill() }
         .onChange(of: store.photos) { _ in refill() }
         .fullScreenCover(isPresented: $reviewing) { TrashScreen(restored: refill) }
-        .confirmationDialog("В какой альбом?", isPresented: $choosing, titleVisibility: .visible) {
-            ForEach(store.memory.albums) { album in Button(album.name) { leave(.file(album.id)) } }
-            Button("Отмена", role: .cancel) { withAnimation(.spring()) { drag = .zero } }
+        .sheet(isPresented: $choosing, onDismiss: { if !flying { withAnimation(.spring()) { drag = .zero } } }) {
+            NavigationStack {
+                List(store.memory.albums) { album in
+                    Button(album.name) { choosing = false; leave(.file(album.id)) }.foregroundStyle(.primary)
+                }
+                .navigationTitle("В альбом").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { choosing = false } } }
+            }
+            .presentationDetents([.medium, .large])
         }
     }
 
     private var empty: some View {
         VStack(spacing: 10) {
-            Text("Здесь всё просмотрено").font(.round(26, .bold))
-            Text("Выбери другой альбом сверху или удали отмеченные.").font(.system(size: 16)).foregroundStyle(Color.quiet)
+            Text("Всё просмотрено").font(.title2.bold())
+            Text("Другой альбом можно выбрать сверху").font(.subheadline).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -64,14 +64,13 @@ struct SwipeScreen: View {
         GeometryReader { space in
             ZStack {
                 // Снизу вверх: следующая карточка уже загружена, пока смотришь текущую.
-                ForEach(Array(queue.prefix(3).enumerated()).reversed(), id: \.element) { index, id in
+                ForEach(Array(queue.prefix(2).enumerated()).reversed(), id: \.element) { index, id in
                     Photo(id: id, side: 1400, fill: false)
                         .frame(width: space.size.width, height: space.size.height)
                         .overlay(alignment: .top) { if index == 0 { stamp } }
-                        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(Color.ink.opacity(0.07)))
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .scaleEffect(1 - CGFloat(index) * 0.04)
-                        .offset(y: CGFloat(index) * 12)
+                        .opacity(index == 0 || drag != .zero ? 1 : 0)
                         .offset(index == 0 ? drag : .zero)
                         .rotationEffect(.degrees(index == 0 ? drag.width / 22 : 0))
                 }
@@ -91,35 +90,35 @@ struct SwipeScreen: View {
             )
             .accessibilityElement().accessibilityIdentifier("card")
         }
-        .padding(.bottom, 24)
     }
 
     @ViewBuilder private var stamp: some View {
         let up = drag.height < -60 && abs(drag.height) > abs(drag.width)
         if up || abs(drag.width) > 40 {
             Text(up ? "В альбом" : drag.width < 0 ? "Удалить" : "Оставить")
-                .font(.round(22, .bold)).foregroundStyle(.white)
-                .padding(.horizontal, 22).frame(height: 50)
-                .background(up ? Color.ink : drag.width < 0 ? .coral : .leaf, in: Capsule())
-                .padding(.top, 26)
+                .font(.headline).foregroundStyle(.white)
+                .padding(.horizontal, 18).frame(height: 40)
+                .background(up ? Color.accentColor : drag.width < 0 ? .red : .green, in: Capsule())
+                .padding(.top, 20)
         }
     }
 
     private var controls: some View {
-        HStack(spacing: 16) {
-            round("arrow.uturn.backward", "Вернуть", .quiet, 52, off: history.isEmpty, undo)
-            round("trash", "Удалить", .coral, 68, off: queue.isEmpty) { leave(.drop) }
-            round("rectangle.stack.badge.plus", "В альбом", .ink, 52, off: queue.isEmpty) { choosing = true }
-            round("checkmark", "Оставить", .leaf, 68, off: queue.isEmpty) { leave(.keep) }
+        HStack {
+            control("arrow.uturn.backward", "Вернуть", off: history.isEmpty, undo)
+            Spacer()
+            control("trash", "Удалить", .red, off: queue.isEmpty) { leave(.drop) }
+            Spacer()
+            control("folder", "В альбом", off: queue.isEmpty) { choosing = true }
+            Spacer()
+            control("checkmark", "Оставить", off: queue.isEmpty) { leave(.keep) }
         }
+        .padding(.horizontal, 12)
     }
 
-    private func round(_ icon: String, _ name: String, _ color: Color, _ size: CGFloat, off: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Image(systemName: icon).font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(color)
-                .frame(width: size, height: size).background(Color.soft, in: Circle())
-        }
-        .disabled(off || flying).opacity(off ? 0.4 : 1).accessibilityLabel(name)
+    private func control(_ icon: String, _ name: String, _ color: Color = .primary, off: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { RoundIcon(name: icon, color: color, side: 56) }
+            .buttonStyle(.plain).disabled(off || flying).opacity(off ? 0.35 : 1).accessibilityLabel(name)
     }
 
     private func refill() {
@@ -189,23 +188,22 @@ struct TrashScreen: View {
         let doomed = store.memory.trash.filter { !spare.contains($0) }
         NavigationStack {
             ScrollView {
-                Text("Нажми на фото, которое хочешь спасти.").font(.system(size: 15)).foregroundStyle(Color.quiet).padding(.top, 8)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                Text("Сними отметку с того, что хочешь оставить").font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 8)
+                LazyVGrid(columns: Tile.columns, spacing: 2) {
                     ForEach(store.memory.trash, id: \.self) { id in
                         Button { if spare.remove(id) == nil { spare.insert(id) } } label: {
-                            Tile(id: id).opacity(spare.contains(id) ? 0.35 : 1).modifier(Mark(on: !spare.contains(id), color: .coral))
+                            Tile(id: id, picked: !spare.contains(id), color: .red)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(12)
             }
             .navigationTitle("На удаление").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Назад") { close() } } }
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
-                    if let error { Text(error).font(.system(size: 14)).foregroundStyle(Color.coral) }
-                    Button("Удалить \(photosWord(doomed.count))") {
+                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                    ActionButton("Удалить \(photosWord(doomed.count))", .danger) {
                         busy = true
                         Task {
                             do {
@@ -221,10 +219,10 @@ struct TrashScreen: View {
                             busy = false
                         }
                     }
-                    .buttonStyle(Pill(fill: .coral)).disabled(busy || doomed.isEmpty).accessibilityIdentifier("delete")
-                    Text("Ещё 30 дней их можно вернуть из «Недавно удалённых»").font(.system(size: 13)).foregroundStyle(Color.quiet)
+                    .disabled(busy || doomed.isEmpty).accessibilityIdentifier("delete")
+                    Text("30 дней хранятся в «Недавно удалённых»").font(.footnote).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 18).padding(.vertical, 10).background(.white)
+                .padding(.horizontal, 16).padding(.vertical, 10).frame(maxWidth: .infinity).background(.bar)
             }
         }
     }

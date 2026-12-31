@@ -17,12 +17,12 @@ struct PhotoGrid: View {
         let all = parts.flatMap(\.photos)
         let full = !all.isEmpty && picked.count == all.count
         ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+            LazyVGrid(columns: Tile.columns, spacing: 2) {
                 ForEach(parts) { part in
                     Section {
                         ForEach(part.photos, id: \.self) { id in
                             Button { if picked.remove(id) == nil { picked.insert(id) } } label: {
-                                Tile(id: id).modifier(Mark(on: picked.contains(id)))
+                                Tile(id: id, picked: picked.contains(id))
                             }
                             .buttonStyle(.plain).accessibilityIdentifier("tile")
                         }
@@ -31,7 +31,6 @@ struct PhotoGrid: View {
                     }
                 }
             }
-            .padding(12)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -43,14 +42,15 @@ struct PhotoGrid: View {
     private func header(_ part: Batch) -> some View {
         let full = part.photos.allSatisfy(picked.contains)
         return HStack {
-            Text("\(part.title), \(part.photos.count)").font(.round(18))
+            Text(part.title).font(.headline)
+            Text(part.photos.count, format: .number).foregroundStyle(.secondary)
             Spacer()
             Button(full ? "Снять" : "Выбрать") {
                 if full { picked.subtract(part.photos) } else { picked.formUnion(part.photos) }
             }
-            .font(.round(15)).foregroundStyle(Color.leaf)
+            .frame(minHeight: 44)
         }
-        .frame(minHeight: 44)
+        .font(.subheadline).padding(.horizontal, 16).padding(.top, 8)
     }
 }
 
@@ -66,12 +66,9 @@ struct PickBar: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if let error { Text(error).font(.system(size: 14)).foregroundStyle(Color.coral) }
-            if picked.isEmpty {
-                Text("Нажми на фото или выбери все сразу").font(.system(size: 14)).foregroundStyle(Color.quiet).padding(.vertical, 6)
-            } else {
-                if let sort { Button("Разобрать \(picked.count)", action: sort).buttonStyle(Pill()) }
-                HStack(spacing: 10) {
+            if let error { Text(error).font(.footnote).foregroundStyle(.red).padding(10).floating() }
+            if !picked.isEmpty {
+                HStack {
                     Menu {
                         ForEach(store.memory.albums.filter { $0.id != album }) { target in
                             Button(target.name) {
@@ -79,18 +76,26 @@ struct PickBar: View {
                                 picked = []
                             }
                         }
-                    } label: { capsule("Перенести \(picked.count)", .ink) }
-                    Button(action: delete) { capsule("Удалить \(picked.count)", .coral) }
+                    } label: { RoundIcon(name: "folder") }
+                        .accessibilityLabel("Перенести \(picked.count)")
+                    Spacer()
+                    if let sort {
+                        Button(action: sort) {
+                            Text("Разобрать \(picked.count)").fontWeight(.semibold).foregroundStyle(.white)
+                                .padding(.horizontal, 24).frame(height: 52).contentShape(Capsule()).floating(accent: true)
+                        }
+                    } else {
+                        Text("Выбрано \(picked.count)").font(.subheadline).padding(.horizontal, 20).frame(height: 52).floating()
+                    }
+                    Spacer()
+                    Button(role: .destructive, action: delete) { RoundIcon(name: "trash", color: .red) }
+                        .accessibilityLabel("Удалить \(picked.count)")
                 }
+                .buttonStyle(.plain)
             }
         }
         .disabled(busy)
-        .padding(.horizontal, 18).padding(.vertical, 10).frame(maxWidth: .infinity).background(.white)
-    }
-
-    private func capsule(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.round(16)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white)
-            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 52).background(color, in: Capsule())
+        .padding(.horizontal, 20).padding(.bottom, 8)
     }
 
     /// iPhone сам переспросит. Удалённое 30 дней лежит в «Недавно удалённых».
@@ -129,8 +134,9 @@ struct PickScreen: View {
                     Text("Не разобранные").tag(true)
                     Text("Все").tag(false)
                 }
-                .pickerStyle(.segmented).padding(.horizontal, 18).padding(.vertical, 8).background(.white)
+                .pickerStyle(.segmented).padding(.horizontal, 16).padding(.vertical, 8).background(.bar)
             }
+            .toolbar(picked.isEmpty ? .visible : .hidden, for: .tabBar)
             .safeAreaInset(edge: .bottom) {
                 PickBar(picked: $picked) {
                     sorter.start(store, only: store.photos.filter(picked.contains))

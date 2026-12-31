@@ -16,22 +16,21 @@ struct SortScreen: View {
         }.count
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if sorter.running { progress } else if left > 0 { offer(left) }
-                    if !sorter.running {
-                        NavigationLink { PickScreen() } label: { Text("Выбрать фото") }
-                            .buttonStyle(Pill(fill: .soft, text: .ink))
+                VStack(alignment: .leading, spacing: 28) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if sorter.running { progress } else {
+                            if left > 0 { offer(left) }
+                            if waiting > 0 {
+                                ActionButton(applying ? "Раскладываю…" : "Разложить в «Фото»: \(waiting)", left > 0 ? .second : .main, action: apply)
+                                    .disabled(applying)
+                            }
+                        }
+                        if let error = sorter.error { Text(error).foregroundStyle(.red) }
+                        if places.left > 0 { Text("Определяю страны, осталось \(places.left)").foregroundStyle(.secondary) }
+                        if let note { Text(note).foregroundStyle(.secondary) }
                     }
-                    if let error = sorter.error { Text(error).font(.system(size: 15)).foregroundStyle(Color.coral) }
-                    if waiting > 0, !sorter.running {
-                        Button(applying ? "Раскладываю…" : "Разложить в «Фото»: \(waiting)") { apply() }
-                            .buttonStyle(Pill(fill: .ink)).disabled(applying)
-                    }
-                    if places.left > 0 {
-                        Text("Узнаю страны по местам съёмки, осталось \(places.left)").font(.system(size: 15)).foregroundStyle(Color.quiet)
-                    }
-                    if let note { Text(note).font(.system(size: 15)).foregroundStyle(Color.quiet) }
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible())], spacing: 18) {
+                    .font(.subheadline)
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible())], spacing: 20) {
                         ForEach(store.memory.albums) { album in
                             let parts = shelves.filter { $0.album == album.id }
                             if !parts.isEmpty { cover(album.name, album.id, parts) }
@@ -40,41 +39,35 @@ struct SortScreen: View {
                         if !rest.isEmpty { cover("Без альбома", "", rest) }
                     }
                 }
-                .padding(18)
+                .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .navigationTitle("Альбомы")
+            .toolbar {
+                if !sorter.running {
+                    ToolbarItem(placement: .primaryAction) { NavigationLink("Выбрать") { PickScreen() } }
+                }
+            }
             .task(id: store.photos.count) { await places.resolve(store) }
             .navigationDestination(for: String.self) { AlbumScreen(album: $0) }
         }
     }
 
-    private func offer(_ left: Int) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(photosWord(left)).font(.round(34, .bold))
-            Text("ещё не разобрано").font(.system(size: 17)).foregroundStyle(Color.quiet)
-            if left > 200 {
-                Button("Попробовать на 200") { sorter.start(store, limit: 200) }.buttonStyle(Pill())
-                Button("Разобрать все") { sorter.start(store, limit: nil) }.buttonStyle(Pill(fill: .white, text: .leaf))
-            } else {
-                Button("Разобрать") { sorter.start(store, limit: nil) }.buttonStyle(Pill())
-            }
-        }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.leafSoft, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+    @ViewBuilder private func offer(_ left: Int) -> some View {
+        Text("Не разобрано: \(photosWord(left))").foregroundStyle(.secondary)
+        ActionButton(left > 200 ? "Разобрать все" : "Разобрать") { sorter.start(store) }
+        if left > 200 { ActionButton("Попробовать на 200", .second) { sorter.start(store, limit: 200) } }
     }
 
-    private var progress: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("\(sorter.done) из \(sorter.total)").font(.round(34, .bold)).monospacedDigit()
-            ProgressView(value: Double(min(sorter.done, sorter.total)), total: Double(max(sorter.total, 1)))
-            TimelineView(.periodic(from: sorter.started, by: 5)) { _ in
-                Text(remaining + "Не закрывай приложение и не блокируй экран: в фоне iPhone ставит разбор на паузу. Разобранное не потеряется.")
-                    .font(.system(size: 15)).foregroundStyle(Color.quiet)
-            }
-            Button("Остановить") { sorter.stop() }.buttonStyle(Pill(fill: .white, text: .ink))
+    @ViewBuilder private var progress: some View {
+        HStack {
+            Text("\(sorter.done) из \(sorter.total)").font(.headline).monospacedDigit()
+            Spacer()
+            Button("Остановить") { sorter.stop() }.frame(minHeight: 44)
         }
-        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.leafSoft, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        ProgressView(value: Double(min(sorter.done, sorter.total)), total: Double(max(sorter.total, 1)))
+        TimelineView(.periodic(from: sorter.started, by: 5)) { _ in
+            Text(remaining + "Не блокируй экран, разобранное сохраняется.").foregroundStyle(.secondary)
+        }
     }
 
     private var remaining: String {
@@ -85,13 +78,15 @@ struct SortScreen: View {
 
     private func cover(_ name: String, _ id: String, _ parts: [Shelf]) -> some View {
         NavigationLink(value: id) {
-            VStack(alignment: .leading, spacing: 4) {
-                Color.soft.aspectRatio(1, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 2) {
+                Color(.secondarySystemBackground).aspectRatio(1, contentMode: .fit)
                     .overlay { Photo(id: parts[0].photos[0], side: 500).allowsHitTesting(false) }
-                    .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-                Text(name).font(.round(16)).lineLimit(1).padding(.top, 4)
-                Text("\(parts.reduce(0) { $0 + $1.photos.count })").font(.system(size: 14)).foregroundStyle(Color.quiet)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .padding(.bottom, 4)
+                Text(name).lineLimit(1)
+                Text(parts.reduce(0) { $0 + $1.photos.count }, format: .number).foregroundStyle(.secondary)
             }
+            .font(.subheadline)
         }
         .buttonStyle(.plain).accessibilityIdentifier("album-\(id)")
     }
@@ -125,20 +120,7 @@ struct AlbumScreen: View {
         PhotoGrid(parts: parts, picked: $picked)
             .navigationTitle(store.memory.albums.first { $0.id == album }?.name ?? "Без альбома")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(picked.isEmpty ? .visible : .hidden, for: .tabBar)
             .safeAreaInset(edge: .bottom) { PickBar(picked: $picked, album: album) }
-    }
-}
-
-struct Mark: ViewModifier {
-    let on: Bool
-    var color = Color.leaf
-    func body(content: Content) -> some View {
-        content
-            .overlay {
-                if on { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(color, lineWidth: 4) }
-            }
-            .overlay(alignment: .topTrailing) {
-                if on { Image(systemName: "checkmark.circle.fill").font(.system(size: 22)).foregroundStyle(.white, color).padding(8) }
-            }
     }
 }

@@ -26,12 +26,12 @@ struct SettingsScreen: View {
                     ForEach(store.memory.albums) { album in
                         Button { editing = album } label: {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(album.name).font(.round(17)).foregroundStyle(Color.ink)
-                                if !album.hint.isEmpty { Text(album.hint).font(.system(size: 14)).foregroundStyle(Color.quiet) }
+                                Text(album.name).foregroundStyle(.primary)
+                                if !album.hint.isEmpty { Text(album.hint).font(.subheadline).foregroundStyle(.secondary) }
                             }
                         }
                     }
-                    Button("Добавить альбом") { editing = Album(name: "") }.font(.round(17))
+                    Button("Добавить альбом") { editing = Album(name: "") }
                 } header: { Text("Альбомы") } footer: {
                     Text("После правок нажми «Разложить» на первой вкладке. Новый альбом действует на ещё не разобранные фото. Чтобы применить ко всем, разбери заново.")
                 }
@@ -41,7 +41,7 @@ struct SettingsScreen: View {
                     Button("Убрать альбомы приложения") { ask = .albums }
                     Button("Сменить код") { store.memory.code = "" }
                 }
-                if let error { Text(error).foregroundStyle(Color.coral) }
+                if let error { Text(error).foregroundStyle(.red) }
             }
             .disabled(sorter.running)
             .navigationTitle("Настройки")

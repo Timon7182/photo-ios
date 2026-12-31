@@ -14,8 +14,6 @@ struct FotoApp: App {
                 .environmentObject(sorter)
                 .environmentObject(places)
                 .environment(\.locale, Locale(identifier: "ru_RU"))
-                .tint(.leaf)
-                .foregroundStyle(Color.ink)
                 .onChange(of: phase) { now in
                     if now == .active, !sorter.running { store.reload() }
                     if now == .background { store.saveNow() }
@@ -34,9 +32,9 @@ struct Root: View {
             AccessScreen()
         } else {
             TabView {
-                SortScreen().tabItem { Label("Альбомы", systemImage: "square.stack") }
+                SortScreen().tabItem { Label("Альбомы", systemImage: "rectangle.stack") }
                 SwipeScreen().tabItem { Label("Уборка", systemImage: "hand.draw") }
-                SettingsScreen().tabItem { Label("Настройки", systemImage: "slider.horizontal.3") }
+                SettingsScreen().tabItem { Label("Настройки", systemImage: "gearshape") }
             }
         }
     }
@@ -49,17 +47,14 @@ struct CodeScreen: View {
     @State private var busy = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Spacer()
-            Text("Фоторазбор").font(.round(38, .bold))
-            Text("Введи код, который прислал бот. Он нужен один раз.").font(.system(size: 17)).foregroundStyle(Color.quiet)
+        Intro(icon: "photo.stack", title: "Фоторазбор", text: "Введи код, он нужен один раз") {
             TextField("Код", text: $code)
-                .font(.round(24)).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                .padding(.horizontal, 22).frame(height: 62)
-                .background(Color.soft, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .font(.title3).multilineTextAlignment(.center)
+                .textInputAutocapitalization(.characters).autocorrectionDisabled()
+                .frame(height: 52).background(Color(.secondarySystemBackground), in: Capsule())
                 .accessibilityIdentifier("code")
-            if let error { Text(error).font(.system(size: 15)).foregroundStyle(Color.coral) }
-            Button(busy ? "Проверяю…" : "Войти") {
+            if let error { Text(error).font(.subheadline).foregroundStyle(.red) }
+            ActionButton(busy ? "Проверяю…" : "Войти") {
                 busy = true
                 error = nil
                 Task {
@@ -74,11 +69,28 @@ struct CodeScreen: View {
                     busy = false
                 }
             }
-            .buttonStyle(Pill()).disabled(busy || code.isEmpty)
-            Spacer()
-            Spacer()
+            .disabled(busy || code.isEmpty)
         }
-        .padding(24)
+    }
+}
+
+/// Экран до начала работы: символ, заголовок, короткий текст и действие внизу.
+struct Intro<Actions: View>: View {
+    let icon: String
+    let title: String
+    let text: String
+    @ViewBuilder let actions: Actions
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Image(systemName: icon).font(.system(size: 56)).foregroundStyle(Color.accentColor).padding(.bottom, 8)
+            Text(title).font(.largeTitle.bold())
+            Text(text).foregroundStyle(.secondary)
+            Spacer()
+            actions
+        }
+        .multilineTextAlignment(.center).padding(.horizontal, 24).padding(.bottom, 16)
     }
 }
 
@@ -86,24 +98,19 @@ struct AccessScreen: View {
     @EnvironmentObject private var store: Store
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Spacer()
-            Text("Нужен доступ ко всем фото").font(.round(32, .bold))
-            Text("Оригиналы остаются на телефоне. Для разбора уходят только маленькие копии, на сервере они не хранятся. Их видит Claude. Скриншоты не отправляются, документы телефон старается отсеять сам.")
-                .font(.system(size: 17)).foregroundStyle(Color.quiet)
-            Text("Личное заранее убери в альбом «Скрытые»: его приложение не видит.")
-                .font(.system(size: 17)).foregroundStyle(Color.quiet)
+        Intro(icon: "photo.on.rectangle.angled", title: "Доступ к фото", text: """
+        Оригиналы остаются на телефоне. Claude получает только маленькие копии, на сервере они не хранятся.
+
+        Скриншоты не отправляются, документы телефон старается отсеять. Личное убери в «Скрытые»: их приложение не видит.
+        """) {
             if store.access == .notDetermined {
-                Button("Дать доступ") { Task { await store.askAccess() } }.buttonStyle(Pill())
+                ActionButton("Продолжить") { Task { await store.askAccess() } }
             } else {
-                Text("Сейчас доступ закрыт или открыт не ко всем фото. В настройках выбери «Фото» → «Полный доступ».").font(.system(size: 15))
-                Button("Открыть настройки") {
+                Text("Нужен полный доступ: Настройки → Фото").font(.subheadline)
+                ActionButton("Открыть настройки") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
                 }
-                .buttonStyle(Pill())
             }
-            Spacer()
         }
-        .padding(24)
     }
 }
