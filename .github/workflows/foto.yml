@@ -33,7 +33,7 @@ jobs:
         if: always()
         run: |
           r=$(mktemp -d); cp out/*.ipa "$r/" 2>/dev/null || true
-          for l in out/*.log; do { grep -E "error:|warning:|Failing|FAILED|SUCCEEDED" "$l" | sort -u | head -80; echo ---; tail -60 "$l"; } > "$r/$(basename "$l")"; done
+          for l in out/*.log; do { grep -E "error:|warning:|Failing|FAILED|SUCCEEDED|AUDIT" "$l" | sort -u | head -80; echo ---; tail -60 "$l"; } > "$r/$(basename "$l")"; done
           if [ -d out/test.xcresult ]; then
             xcrun xcresulttool export attachments --path out/test.xcresult --output-path shots || true
             mkdir -p "$r/shots"; python3 - "$r/shots" <<'P'

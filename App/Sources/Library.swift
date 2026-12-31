@@ -89,6 +89,23 @@ enum Library {
         return moved.count
     }
 
+    #if DEBUG
+    /// Для проверки: что на самом деле лежит в медиатеке.
+    static func audit() -> String {
+        var lines: [String] = []
+        PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { album, _, _ in
+            lines.append("\(album.localizedTitle ?? "?")=\(PHAsset.fetchAssets(in: album, options: nil).count)")
+        }
+        var folders = 0
+        PHCollectionList.fetchCollectionLists(with: .folder, subtype: .any, options: nil).enumerateObjects { _, _, _ in folders += 1 }
+        var system = 0
+        if let first = PHAsset.fetchAssets(with: .image, options: nil).firstObject {
+            system = PHAssetCollection.fetchAssetCollectionsContaining(first, with: .smartAlbum, options: nil).count
+        }
+        return "AUDIT альбомов \(lines.count), папок \(folders), системных у фото \(system): " + lines.joined(separator: "; ")
+    }
+    #endif
+
     /// Удаляет альбомы, созданные приложением. Фото не трогает.
     @MainActor
     static func removeAlbums(_ store: Store) async throws {

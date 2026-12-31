@@ -68,6 +68,8 @@ final class FlowTests: XCTestCase {
         apply.tap()
         XCTAssert(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Готово'")).firstMatch.waitForExistence(timeout: 40))
         shot("06-applied")
+        let audit = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'AUDIT'")).firstMatch
+        print("AUDIT>>", audit.exists ? audit.label : "нет")
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'album-'")).firstMatch.tap()
         sleep(2)
         shot("07-album")
@@ -99,21 +101,16 @@ final class FlowTests: XCTestCase {
         // Окно подтверждения рисует система, и появляется оно не сразу.
         let yes = NSPredicate(format: "label BEGINSWITH 'Delete'")
         let owners = [XCUIApplication(bundleIdentifier: "com.apple.springboard"), app]
-        var confirmed = false
-        for _ in 0..<15 where !confirmed {
+        var asked = false
+        for _ in 0..<12 where app.buttons["review"].exists == false && app.buttons["delete"].exists {
             sleep(1)
-            for owner in owners where !confirmed {
-                let button = owner.buttons.matching(yes).firstMatch
-                if button.exists {
-                    shot("11-confirm")
-                    button.tap()
-                    confirmed = true
-                }
-            }
+            guard let button = owners.map({ $0.buttons.matching(yes).firstMatch }).first(where: \.exists) else { continue }
+            if !asked { sleep(2); shot("11-confirm"); asked = true }
+            button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
-        if !confirmed { shot("11-no-confirm") }
-        XCTAssert(confirmed, "система не спросила подтверждение")
-        sleep(3)
+        XCTAssert(asked, "система не спросила подтверждение")
+        sleep(2)
+        XCTAssertFalse(app.buttons["delete"].exists, "фото не удалилось")
         XCTAssertFalse(app.buttons["review"].exists)
         shot("12-after")
         app.tabBars.buttons["Настройки"].tap()
@@ -124,9 +121,13 @@ final class FlowTests: XCTestCase {
         let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
         photos.launch()
         sleep(4)
-        shot("14-photos", of: XCUIScreen.main)
-        for _ in 0..<3 { photos.swipeUp(); sleep(1) }
-        shot("15-photos", of: XCUIScreen.main)
+        if photos.buttons["Continue"].exists { photos.buttons["Continue"].tap(); sleep(3) }
+        shot("14-photos")
+        for name in ["Collections", "Albums"] where photos.buttons[name].firstMatch.exists { photos.buttons[name].firstMatch.tap(); sleep(2) }
+        shot("15-photos")
+        photos.swipeUp()
+        sleep(1)
+        shot("16-photos")
     }
 
     private func shot(_ name: String, of screen: XCUIScreen = .main) {

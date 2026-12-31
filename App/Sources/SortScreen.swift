@@ -104,6 +104,9 @@ struct SortScreen: View {
                 await places.resolve(store)
                 let count = try await Library.apply(store)
                 note = "Готово, \(photosWord(count)) в альбомах. Они в «Фото», папка «Фоторазбор»."
+                #if DEBUG
+                note = (note ?? "") + "\n" + Library.audit()
+                #endif
             } catch { note = error.localizedDescription }
             store.saveNow()
             applying = false
