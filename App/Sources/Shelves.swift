@@ -105,6 +105,18 @@ extension Store {
         }
     }
 
+    /// Подряд идущие снимки одного месяца, новые сверху.
+    func months(_ ids: [String]) -> [Batch] {
+        var names: [String] = []
+        var found: [String: [String]] = [:]
+        for id in ids {
+            let name = facts[id]?.date.map { Self.title.string(from: $0).capitalized } ?? "Без даты"
+            if found[name] == nil { names.append(name) }
+            found[name, default: []].append(id)
+        }
+        return names.map { Batch(id: $0, title: $0, photos: found[$0] ?? []) }
+    }
+
     func isOut(_ id: String, _ album: String) -> Bool { memory.out.contains(album + "|" + id) }
 
     /// Ручной перенос сильнее любых догадок.
@@ -123,6 +135,7 @@ extension Store {
     }
     /// Год и номер месяца впереди, чтобы в «Фото» альбомы стояли по порядку.
     private static let month = format("yyyy-MM LLLL")
+    private static let title = format("LLLL yyyy")
     private static let year = format("yyyy")
 }
 

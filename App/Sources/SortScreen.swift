@@ -18,6 +18,10 @@ struct SortScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if sorter.running { progress } else if left > 0 { offer(left) }
+                    if !sorter.running {
+                        NavigationLink { PickScreen() } label: { Text("Выбрать фото") }
+                            .buttonStyle(Pill(fill: .soft, text: .ink))
+                    }
                     if let error = sorter.error { Text(error).font(.system(size: 15)).foregroundStyle(Color.coral) }
                     if waiting > 0, !sorter.running {
                         Button(applying ? "Раскладываю…" : "Разложить в «Фото»: \(waiting)") { apply() }
@@ -114,47 +118,11 @@ struct AlbumScreen: View {
 
     var body: some View {
         let parts = store.shelves().filter { $0.album == album }
-        ScrollView {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
-                ForEach(parts) { part in
-                    Section {
-                        ForEach(part.photos, id: \.self) { id in
-                            Button { if picked.remove(id) == nil { picked.insert(id) } } label: {
-                                Tile(id: id).modifier(Mark(on: picked.contains(id)))
-                            }
-                            .buttonStyle(.plain).accessibilityIdentifier("tile")
-                        }
-                    } header: {
-                        if part.id.contains("/") {
-                            Text("\(part.title), \(part.photos.count)").font(.round(18))
-                                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 12)
-                        }
-                    }
-                }
-            }
-            .padding(12)
-        }
-        .navigationTitle(store.memory.albums.first { $0.id == album }?.name ?? "Без альбома")
-        .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
-            if picked.isEmpty {
-                Text("Нажми на фото, чтобы перенести в другой альбом").font(.system(size: 14)).foregroundStyle(Color.quiet)
-                    .padding(10).frame(maxWidth: .infinity).background(.white)
-            } else {
-                Menu {
-                    ForEach(store.memory.albums.filter { $0.id != album }) { target in
-                        Button(target.name) {
-                            for id in picked { store.move(id, from: album, to: target.id) }
-                            picked = []
-                        }
-                    }
-                } label: {
-                    Text("Перенести \(picked.count)").font(.round(17)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 54).background(Color.leaf, in: Capsule())
-                }
-                .padding(.horizontal, 18).padding(.vertical, 10).background(.white)
-            }
-        }
+            .map { Batch(id: $0.id, title: $0.id.contains("/") ? $0.title : "", photos: $0.photos) }
+        PhotoGrid(parts: parts, picked: $picked)
+            .navigationTitle(store.memory.albums.first { $0.id == album }?.name ?? "Без альбома")
+            .navigationBarTitleDisplayMode(.inline)
+            .safeAreaInset(edge: .bottom) { PickBar(picked: $picked, album: album) }
     }
 }
 

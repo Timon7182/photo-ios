@@ -26,6 +26,15 @@ final class FlowTests: XCTestCase {
         let sort = app.buttons["Разобрать"]
         XCTAssert(sort.waitForExistence(timeout: 20))
         shot("03-start")
+        // Выбор: все сразу, потом минус одно.
+        app.buttons["Выбрать фото"].tap()
+        app.buttons["Выбрать все"].tap()
+        XCTAssert(app.buttons["Разобрать 6"].waitForExistence(timeout: 5))
+        sleep(2)
+        shot("03a-pick-all")
+        app.buttons["tile"].firstMatch.tap()
+        XCTAssert(app.buttons["Разобрать 5"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
         sort.tap()
         sleep(1)
         shot("04-running")

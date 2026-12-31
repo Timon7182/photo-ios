@@ -59,9 +59,9 @@ final class Sorter: ObservableObject {
     private var task: Task<Void, Never>?
     private var flying: [Task<[String: String], Error>] = []
 
-    func start(_ store: Store, limit: Int?) {
+    func start(_ store: Store, limit: Int? = nil, only: [String]? = nil) {
         guard !running else { return }
-        let queue = limit.map { Array(store.unsorted.prefix($0)) } ?? store.unsorted
+        let queue = only ?? limit.map { Array(store.unsorted.prefix($0)) } ?? store.unsorted
         guard !queue.isEmpty else { return }
         (running, done, total, started, error) = (true, 0, queue.count, Date(), nil)
         UIApplication.shared.isIdleTimerDisabled = true
