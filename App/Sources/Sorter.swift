@@ -33,7 +33,10 @@ enum Server {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         let (data, response): (Data, URLResponse)
-        do { (data, response) = try await URLSession.shared.data(for: request) } catch is URLError { throw Trouble.offline }
+        do { (data, response) = try await URLSession.shared.data(for: request) } catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw Trouble.offline
+        }
         switch (response as? HTTPURLResponse)?.statusCode {
         case 200: return data
         case 401: throw Trouble.code
@@ -54,6 +57,7 @@ final class Sorter: ObservableObject {
 
     static let perSheet = 20
     private var task: Task<Void, Never>?
+    private var flying: [Task<[String: String], Error>] = []
 
     func start(_ store: Store, limit: Int?) {
         guard !running else { return }
@@ -62,14 +66,27 @@ final class Sorter: ObservableObject {
         (running, done, total, started, error) = (true, 0, queue.count, Date(), nil)
         UIApplication.shared.isIdleTimerDisabled = true
         task = Task {
-            do { try await run(queue, store) } catch is CancellationError {} catch { self.error = error.localizedDescription }
+            do { try await run(queue, store) } catch { if !(error is CancellationError) { self.error = error.localizedDescription } }
             store.saveNow()
             running = false
             UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 
-    func stop() { task?.cancel() }
+    func stop() {
+        task?.cancel()
+        cancelFlying()
+    }
+
+    private func cancelFlying() {
+        flying.forEach { $0.cancel() }
+        flying = []
+    }
+
+    private func finish(_ part: [String: String], _ store: Store) {
+        store.memory.labels.merge(part) { $1 }
+        done += part.count
+    }
 
     private func run(_ queue: [String], _ store: Store) async throws {
         let code = store.memory.code
@@ -77,43 +94,36 @@ final class Sorter: ObservableObject {
         let albums = store.memory.albums.filter { $0.id != Album.shots }
         let has = Set(store.memory.albums.map(\.id))
 
-        try await withThrowingTaskGroup(of: [String: String].self) { group in
-            var flying = 0
-            var sheet: [(String, UIImage)] = []
+        var sheet: [(String, UIImage)] = []
+        defer { cancelFlying() }
 
-            func finish(_ part: [String: String]) {
-                store.memory.labels.merge(part) { $1 }
-                done += part.count
-            }
-            func send() async throws {
-                guard !sheet.isEmpty else { return }
-                if flying == 3, let part = try await group.next() { flying -= 1; finish(part) }
-                let batch = sheet
-                sheet = []
-                flying += 1
-                group.addTask { try await Self.ask(batch, albums, code) }
-            }
-
-            for start in stride(from: 0, to: queue.count, by: 10) {
-                try Task.checkCancellation()
-                let looks = await Self.look(Array(queue[start..<min(start + 10, queue.count)]))
-                var local: [String: String] = [:]
-                for (id, look) in looks {
-                    switch look {
-                    case .screenshot: local[id] = has.contains(Album.shots) ? Album.shots : ""
-                    case .document: local[id] = has.contains(Album.docs) ? Album.docs : ""
-                    // Не загрузилось из iCloud: останется неразобранным и попадёт в следующий запуск.
-                    case .missing: total -= 1
-                    case .photo(let image):
-                        sheet.append((id, image))
-                        if sheet.count == Self.perSheet { try await send() }
-                    }
+        for start in stride(from: 0, to: queue.count, by: 10) {
+            try Task.checkCancellation()
+            let looks = await Self.look(Array(queue[start..<min(start + 10, queue.count)]))
+            var local: [String: String] = [:]
+            for (id, look) in looks {
+                switch look {
+                case .screenshot: local[id] = has.contains(Album.shots) ? Album.shots : ""
+                case .document: local[id] = has.contains(Album.docs) ? Album.docs : ""
+                // Не загрузилось из iCloud: останется неразобранным и попадёт в следующий запуск.
+                case .missing: total -= 1
+                case .photo(let image): sheet.append((id, image))
                 }
-                finish(local)
             }
-            try await send()
-            for try await part in group { finish(part) }
+            finish(local, store)
+            if sheet.count >= Self.perSheet {
+                let batch = Array(sheet.prefix(Self.perSheet))
+                sheet.removeFirst(Self.perSheet)
+                // Одновременно в пути не больше трёх листов.
+                if flying.count == 3 { finish(try await flying.removeFirst().value, store) }
+                flying.append(Task.detached { try await Self.ask(batch, albums, code) })
+            }
         }
+        if !sheet.isEmpty {
+            let batch = sheet
+            flying.append(Task.detached { try await Self.ask(batch, albums, code) })
+        }
+        while !flying.isEmpty { finish(try await flying.removeFirst().value, store) }
         if done == 0 { throw Trouble.server("Фото не загрузились из iCloud. Проверь интернет и попробуй ещё раз.") }
     }
 
